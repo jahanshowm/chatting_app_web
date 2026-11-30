@@ -33,6 +33,15 @@ class AdminMenuSection {
           path.startsWith('/members/reports') ||
           path.startsWith('/members/blocks');
     }
+    if (menuPath == '/payments') {
+      return path == '/payments' ||
+          (path.startsWith('/payments/') &&
+              !path.startsWith('/payments/iap-attempts'));
+    }
+    if (menuPath == '/payments/iap-attempts') {
+      return path == '/payments/iap-attempts' ||
+          path.startsWith('/payments/iap-attempts');
+    }
     if (menuPath == '/members/new') {
       final parts = path.split('/');
       if (parts.length == 3 && parts[1] == 'members' && parts[2].length > 12) {
@@ -81,7 +90,10 @@ const adminMenuSections = <AdminMenuSection>[
   ),
   AdminMenuSection(
     label: '결제내역',
-    items: [AdminMenuItem(label: '결제내역', path: '/payments')],
+    items: [
+      AdminMenuItem(label: '결제내역', path: '/payments'),
+      AdminMenuItem(label: 'IAP 시도', path: '/payments/iap-attempts'),
+    ],
   ),
   AdminMenuSection(
     label: '문의내역',

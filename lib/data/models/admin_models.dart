@@ -133,6 +133,78 @@ class PaymentListResult {
       );
 }
 
+class IapAttemptSummary {
+  IapAttemptSummary({
+    required this.success,
+    required this.fail,
+    required this.duplicate,
+  });
+
+  final int success;
+  final int fail;
+  final int duplicate;
+
+  factory IapAttemptSummary.fromJson(Map<String, dynamic>? json) =>
+      IapAttemptSummary(
+        success: json?['success'] as int? ?? 0,
+        fail: json?['fail'] as int? ?? 0,
+        duplicate: json?['duplicate'] as int? ?? 0,
+      );
+}
+
+class IapFailCodeCount {
+  IapFailCodeCount({required this.failCode, required this.count});
+
+  final String failCode;
+  final int count;
+
+  factory IapFailCodeCount.fromJson(Map<String, dynamic> json) =>
+      IapFailCodeCount(
+        failCode: json['fail_code'] as String? ?? '',
+        count: json['count'] as int? ?? 0,
+      );
+}
+
+class IapAttemptListResult {
+  IapAttemptListResult({
+    required this.items,
+    required this.total,
+    required this.page,
+    required this.limit,
+    required this.hasNext,
+    required this.summary,
+    required this.failCodes,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final int total;
+  final int page;
+  final int limit;
+  final bool hasNext;
+  final IapAttemptSummary summary;
+  final List<IapFailCodeCount> failCodes;
+
+  int get totalPages => (total / limit).ceil().clamp(1, 999999);
+
+  factory IapAttemptListResult.fromJson(Map<String, dynamic> json) {
+    final itemsRaw = json['items'] as List<dynamic>? ?? [];
+    final failRaw = json['fail_codes'] as List<dynamic>? ?? [];
+    return IapAttemptListResult(
+      items: itemsRaw.map((e) => e as Map<String, dynamic>).toList(),
+      total: json['total'] as int? ?? 0,
+      page: json['page'] as int? ?? 1,
+      limit: json['limit'] as int? ?? 20,
+      hasNext: json['hasNext'] as bool? ?? false,
+      summary: IapAttemptSummary.fromJson(
+        json['summary'] as Map<String, dynamic>?,
+      ),
+      failCodes: failRaw
+          .map((e) => IapFailCodeCount.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+}
+
 class InquiryThread {
   InquiryThread({required this.inquiry, required this.member, required this.messages});
 

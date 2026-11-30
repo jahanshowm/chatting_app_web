@@ -144,6 +144,35 @@ class AdminApi {
   Future<void> deletePayments(List<String> ids) =>
       _client.deleteData('/admin/payments', data: {'ids': ids});
 
+  /// PG-02 — IAP 시도(성공/실패) 관측
+  Future<IapAttemptListResult> iapAttempts({
+    int page = 1,
+    String? result,
+    String? failCode,
+    String? platform,
+    String? keyword,
+    String? startDate,
+    String? endDate,
+    String? userId,
+  }) {
+    return _client.getData(
+      '/admin/iap-attempts',
+      queryParameters: {
+        'page': page,
+        if (result != null && result.isNotEmpty && result != 'all')
+          'result': result,
+        if (failCode != null && failCode.isNotEmpty) 'fail_code': failCode,
+        if (platform != null && platform.isNotEmpty && platform != 'all')
+          'platform': platform,
+        if (keyword != null && keyword.isNotEmpty) 'keyword': keyword,
+        'start_date': ?startDate,
+        'end_date': ?endDate,
+        if (userId != null && userId.isNotEmpty) 'user_id': userId,
+      },
+      fromJson: IapAttemptListResult.fromJson,
+    );
+  }
+
   Future<PaginatedResult<Map<String, dynamic>>> inquiries({
     int page = 1,
     String? keyword,

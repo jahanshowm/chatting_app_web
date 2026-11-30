@@ -6,6 +6,7 @@ import 'package:randomchat_admin/features/members/member_detail_screen.dart';
 import 'package:randomchat_admin/features/members/member_list_screen.dart';
 import 'package:randomchat_admin/features/members/member_report_block_screen.dart';
 import 'package:randomchat_admin/features/operations/operations_screens.dart';
+import 'package:randomchat_admin/features/payments/iap_attempt_list_screen.dart';
 import 'package:randomchat_admin/features/payments/payment_list_screen.dart';
 
 /// go_router 없이 path 문자열만으로 CMS 콘텐츠 위젯 선택
@@ -49,6 +50,9 @@ class AdminContentHost extends StatelessWidget {
     }
 
     if (segments.first == 'payments') {
+      if (segments.length >= 2 && segments[1] == 'iap-attempts') {
+        return IapAttemptListScreen(routePath: path);
+      }
       return PaymentListScreen(
         routePath: path,
         userId: uri.queryParameters['user_id'],

@@ -95,6 +95,18 @@ const paymentSpec = AdminScreenSpec(
   ],
 );
 
+const iapAttemptSpec = AdminScreenSpec(
+  id: 'PG-02',
+  subtitle: 'IAP 시도(성공·실패·중복) · 실패코드 집계',
+  showDateRange: true,
+  filters: [
+    ('all', '전체'),
+    ('fail', '실패'),
+    ('success', '성공'),
+    ('duplicate', '중복'),
+  ],
+);
+
 const inquiryActiveSpec = AdminScreenSpec(
   id: 'INQ-01',
   subtitle: '활동 회원 문의 · 처리상태 필터',
