@@ -179,6 +179,13 @@ class _SidebarBodyState extends State<_SidebarBody> {
         return true;
       }
     }
+    if (item.path == '/points') {
+      return path == '/points' ||
+          (path.startsWith('/points/') && !path.startsWith('/points/history'));
+    }
+    if (item.path == '/points/history') {
+      return path == '/points/history' || path.startsWith('/points/history');
+    }
     // INQ-01-02 — 문의 상세는 ?from= 기준으로 활동/탈퇴 메뉴 유지 (날짜 쿼리 포함 가능)
     if (path.startsWith('/inquiries/') &&
         path != '/inquiries/active' &&
@@ -270,7 +277,11 @@ class _SidebarBodyState extends State<_SidebarBody> {
                         _SidebarSubItem(
                           label: item.label,
                           selected: _isSelected(item),
-                          onTap: () => widget.onNavigate(item.path),
+                          onTap: () {
+                            // 이미 선택된 메뉴 재클릭 시 bare path push로 날짜·페이지 초기화 방지
+                            if (_isSelected(item)) return;
+                            widget.onNavigate(item.path);
+                          },
                         ),
                   ],
                 ],

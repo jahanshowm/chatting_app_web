@@ -110,7 +110,8 @@ class AdminListQuery {
       if (period != null && period!.isNotEmpty) 'period': period!,
       if (filter.isNotEmpty && filter != 'all') 'filter': filter,
       if (keyword.trim().isNotEmpty) 'q': keyword.trim(),
-      if (page > 1) 'page': '$page',
+      // page=1도 명시 — 상세→뒤로가기 시 1페이지/N페이지 복원이 빠지지 않게
+      'page': '${page < 1 ? 1 : page}',
       if (statuses != null &&
           statuses!.isNotEmpty &&
           !statuses!.contains('all'))

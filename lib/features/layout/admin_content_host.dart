@@ -8,6 +8,8 @@ import 'package:randomchat_admin/features/members/member_report_block_screen.dar
 import 'package:randomchat_admin/features/operations/operations_screens.dart';
 import 'package:randomchat_admin/features/payments/iap_attempt_list_screen.dart';
 import 'package:randomchat_admin/features/payments/payment_list_screen.dart';
+import 'package:randomchat_admin/features/points/point_history_screen.dart';
+import 'package:randomchat_admin/features/points/point_manage_screen.dart';
 
 /// go_router 없이 path 문자열만으로 CMS 콘텐츠 위젯 선택
 class AdminContentHost extends StatelessWidget {
@@ -58,6 +60,16 @@ class AdminContentHost extends StatelessWidget {
         userId: uri.queryParameters['user_id'],
         fromPath: uri.queryParameters['from'],
       );
+    }
+
+    if (segments.first == 'points') {
+      if (segments.length >= 2 && segments[1] == 'history') {
+        return PointHistoryScreen(
+          routePath: path,
+          userId: uri.queryParameters['user_id'],
+        );
+      }
+      return PointManageScreen(routePath: path);
     }
 
     if (segments.first == 'inquiries') {

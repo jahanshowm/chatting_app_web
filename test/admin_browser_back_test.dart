@@ -190,5 +190,32 @@ void main() {
       nav.handleBrowserBack();
       expect(container.read(adminShellPathProvider), list);
     });
+
+    test('목록으로: pop 중간 bare 상태 없이 from 한 번에 복원', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final nav = container.read(adminShellPathProvider.notifier);
+
+      const list =
+          '/members/new?start=2026-03-01&end=2026-03-15&page=4';
+      nav.resetTo('/members/new');
+      nav.setPathReplace(list);
+      nav.setPath(
+        Uri(path: '/members/u1', queryParameters: {'from': list}).toString(),
+      );
+      nav.navigateBackOr(list);
+      expect(container.read(adminShellPathProvider), list);
+    });
+
+    test('사이드바 재진입: 쿼리 없는 같은 path는 bare push 하지 않음', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final nav = container.read(adminShellPathProvider.notifier);
+
+      const list = '/members/new?start=2026-02-01&end=2026-02-28&page=2';
+      nav.resetTo(list);
+      nav.setPath('/members/new');
+      expect(container.read(adminShellPathProvider), list);
+    });
   });
 }

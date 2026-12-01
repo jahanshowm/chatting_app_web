@@ -197,3 +197,29 @@ const noticeFormSpec = AdminScreenSpec(
   showDateRange: false,
   filters: [],
 );
+
+const pointManageSpec = AdminScreenSpec(
+  id: 'PT-01',
+  subtitle: '사용자 검색 후 포인트 지급·차감',
+  showDateRange: false,
+  filters: [
+    ('all', '전체'),
+    ('id', '사용자 ID'),
+    ('nickname', '닉네임'),
+    ('phone', '전화번호'),
+    ('email', '이메일'),
+  ],
+  searchHint: 'ID·닉네임·전화번호 검색',
+);
+
+const pointHistorySpec = AdminScreenSpec(
+  id: 'PT-02',
+  subtitle: '관리자 포인트 지급·차감 이력',
+  showDateRange: true,
+  filters: [
+    ('all', '전체'),
+    ('grant', '지급'),
+    ('deduct', '차감'),
+  ],
+  searchHint: '사용자 닉네임·ID 검색',
+);

@@ -42,6 +42,13 @@ class AdminMenuSection {
       return path == '/payments/iap-attempts' ||
           path.startsWith('/payments/iap-attempts');
     }
+    if (menuPath == '/points') {
+      return path == '/points' ||
+          (path.startsWith('/points/') && !path.startsWith('/points/history'));
+    }
+    if (menuPath == '/points/history') {
+      return path == '/points/history' || path.startsWith('/points/history');
+    }
     if (menuPath == '/members/new') {
       final parts = path.split('/');
       if (parts.length == 3 && parts[1] == 'members' && parts[2].length > 12) {
@@ -93,6 +100,13 @@ const adminMenuSections = <AdminMenuSection>[
     items: [
       AdminMenuItem(label: '결제내역', path: '/payments'),
       AdminMenuItem(label: 'IAP 시도', path: '/payments/iap-attempts'),
+    ],
+  ),
+  AdminMenuSection(
+    label: '포인트 관리',
+    items: [
+      AdminMenuItem(label: '포인트 관리', path: '/points'),
+      AdminMenuItem(label: '처리 이력', path: '/points/history'),
     ],
   ),
   AdminMenuSection(
@@ -188,6 +202,13 @@ AdminBreadcrumb adminBreadcrumbForPath(String path) {
   }
   if (path.contains('/operations/notices/') && path.contains('/edit')) {
     return const AdminBreadcrumb(section: '운영관리', item: '공지 수정');
+  }
+
+  if (path == '/points/history' || path.startsWith('/points/history')) {
+    return const AdminBreadcrumb(section: '포인트 관리', item: '처리 이력');
+  }
+  if (path == '/points' || path.startsWith('/points/')) {
+    return const AdminBreadcrumb(section: '포인트 관리', item: '포인트 관리');
   }
 
   return const AdminBreadcrumb(section: '관리자');

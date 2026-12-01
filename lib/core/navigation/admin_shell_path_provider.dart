@@ -28,6 +28,19 @@ class AdminShellPathNotifier extends Notifier<String> {
   /// 사이드바 등 탭 전환 — 스택 push + 브라우저 history push (/admin URL 고정)
   void setPath(String path, {bool syncBrowserUrl = false}) {
     if (path.isEmpty || state == path) return;
+
+    // 같은 목록 화면인데 쿼리 없는 경로로 다시 들어오면(사이드바 재클릭 등)
+    // bare path를 push하지 않고, 기존 날짜·페이지 쿼리를 유지한다.
+    final current = _uriOf(state);
+    final next = _uriOf(path);
+    if (current.path == next.path && next.query.isEmpty && current.query.isNotEmpty) {
+      return;
+    }
+    if (current.path == next.path) {
+      setPathReplace(path);
+      return;
+    }
+
     _stack.add(path);
     state = path;
     _persist(path);
@@ -78,58 +91,69 @@ class AdminShellPathNotifier extends Notifier<String> {
   bool get canPop => _stack.length > 1;
 
   /// 브라우저(크롬 등) 뒤로가기(popstate) — 이전 CMS 화면으로, 루트면 /admin 유지.
-  /// 바로 이전 화면이 같은 목록 path인데 기간 쿼리가 없으면, 상세 `from`으로 날짜를 채운다.
-  /// (회원A→회원B 체인에서는 path가 다르므로 `from`으로 점프하지 않음)
+  /// 상세 `from`에 날짜·페이지가 있으면 스택의 bare 목록보다 `from`을 우선한다.
+  /// 중간 bare 상태로 notify 하지 않아 목록 State가 오늘/1페이지로 덮이지 않게 한다.
   void handleBrowserBack() {
     if (_stack.length <= 1) {
       // 히스토리 끝 — 한 번 더 뒤로 나가기 전에 /admin 엔트리 다시 쌓음
       pushAdminBrowserHistory('/admin');
       return;
     }
-    final leaving = _stack.last;
-    _popStack();
+    final leaving = _stack.removeLast();
+    var next = _stack.isEmpty ? '/dashboard' : _stack.last;
     final from = _uriOf(leaving).queryParameters['from'];
     if (from != null && from.isNotEmpty) {
-      _preferFallbackQuery(from);
+      next = _preferQueryPath(next, from);
     }
+    if (_stack.isEmpty) {
+      _stack.add(next);
+    } else {
+      _stack[_stack.length - 1] = next;
+    }
+    state = next;
+    _persist(next);
     // go_router/브라우저 URL이 / 로 바뀐 경우 /admin 으로 고정
     resetAdminBrowserHistory('/admin');
   }
 
   /// 「목록으로」— [fallbackPath](`from`)로 항상 복귀 (날짜·검색 쿼리 포함).
   /// 스택의 기간 없는 `/members/new`보다 `from`을 우선한다.
+  /// pop 중간 상태를 emit하지 않고 fallback 한 번만 반영한다.
   void navigateBackOr(String fallbackPath) {
     if (fallbackPath.isEmpty) {
       handleBrowserBack();
       return;
     }
 
-    if (!canPop) {
-      setPathReplace(fallbackPath);
-      return;
-    }
-
-    if (adminBrowserHistoryAvailable) {
+    final hadStack = _stack.length > 1;
+    if (hadStack && adminBrowserHistoryAvailable) {
       suppressNextAdminPopState();
-      _popStack();
-      setPathReplace(fallbackPath);
-      goAdminBrowserBack();
-      return;
     }
 
-    _popStack();
-    setPathReplace(fallbackPath);
+    if (hadStack) {
+      _stack.removeLast();
+    }
+    if (_stack.isEmpty) {
+      _stack.add(fallbackPath);
+    } else {
+      _stack[_stack.length - 1] = fallbackPath;
+    }
+    state = fallbackPath;
+    _persist(fallbackPath);
+
+    if (hadStack && adminBrowserHistoryAvailable) {
+      goAdminBrowserBack();
+    }
   }
 
-  /// 같은 목록 path일 때만 쿼리 있는 fallback으로 교체 (브라우저 뒤로가기용)
-  void _preferFallbackQuery(String fallbackPath) {
-    if (fallbackPath.isEmpty) return;
+  /// 같은 목록 path이면 쿼리 있는 fallback을 쓰고, 아니면 current 유지
+  String _preferQueryPath(String currentPath, String fallbackPath) {
     final fallback = _uriOf(fallbackPath);
-    final current = _uriOf(state);
-    if (fallback.path != current.path) return;
-    if (fallback.query.isEmpty) return;
-    if (fallback.query == current.query) return;
-    setPathReplace(fallbackPath);
+    final current = _uriOf(currentPath);
+    if (fallback.path != current.path) return currentPath;
+    if (fallback.query.isEmpty) return currentPath;
+    if (fallback.query == current.query) return currentPath;
+    return fallbackPath;
   }
 
   static Uri _uriOf(String path) =>

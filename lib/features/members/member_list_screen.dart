@@ -96,12 +96,15 @@ class _MemberListScreenState extends ConsumerState<MemberListScreen> {
 
   /// path에 없는 필드(날짜·page·filter·q)는 메모리/session에서 채운다.
   AdminListQuery _mergeWithRemembered(AdminListQuery fromPath) {
-    final params = Uri.parse(widget.routePath).queryParameters;
+    final params = Uri.parse(
+      widget.routePath.startsWith('/') ? widget.routePath : '/${widget.routePath}',
+    ).queryParameters;
     final rememberedPath =
         _lastListPathByTab[_tab] ?? readAdminListPath(_basePath);
     if (rememberedPath == null || rememberedPath.isEmpty) return fromPath;
 
     final remembered = AdminListQuery.fromPath(rememberedPath);
+    // URI에 명시된 값만 신뢰. 없으면 remember 유지 (bare `/members/new` 복귀 대비)
     return AdminListQuery(
       start: params.containsKey('start') ? fromPath.start : remembered.start,
       end: params.containsKey('end') ? fromPath.end : remembered.end,
@@ -123,6 +126,7 @@ class _MemberListScreenState extends ConsumerState<MemberListScreen> {
     if (_keyword.text != merged.keyword) {
       _keyword.text = merged.keyword;
     }
+    // merge 결과(복원 포함)를 기억 — bare 진입이어도 복원된 날짜·page를 유지
     _rememberListPath();
     if (syncPath) {
       syncAdminListPath(ref, _basePath, _query);

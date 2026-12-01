@@ -306,6 +306,99 @@ class AdminApi {
 
   Future<void> deleteInquiries(List<String> ids) =>
       _client.deleteData('/admin/inquiries', data: {'ids': ids});
+
+  /// 포인트 관리 — 사용자 검색
+  Future<PaginatedResult<Map<String, dynamic>>> pointUsers({
+    int page = 1,
+    String? filter,
+    String? keyword,
+    int limit = 10,
+  }) {
+    return _client.getData(
+      '/admin/points/users',
+      queryParameters: {
+        'page': page,
+        'limit': limit,
+        if (filter != null && filter.isNotEmpty) 'filter': filter,
+        if (keyword != null && keyword.isNotEmpty) 'keyword': keyword,
+      },
+      fromJson: (j) => PaginatedResult.fromJson(j, (e) => e),
+    );
+  }
+
+  Future<Map<String, dynamic>> pointUserDetail(String userId) =>
+      _client.getData('/admin/points/users/$userId');
+
+  Future<Map<String, dynamic>> adjustPoint({
+    required String userId,
+    required String direction,
+    required int amount,
+    required String reason,
+    required String requestId,
+    String? relatedPurchaseId,
+    String? relatedImpUid,
+    String? relatedOrderId,
+    String? relatedPurchaseToken,
+  }) {
+    return _client.postData('/admin/points/adjust', data: {
+      'user_id': userId,
+      'direction': direction,
+      'amount': amount,
+      'reason': reason,
+      'request_id': requestId,
+      if (relatedPurchaseId != null && relatedPurchaseId.isNotEmpty)
+        'related_purchase_id': relatedPurchaseId,
+      if (relatedImpUid != null && relatedImpUid.isNotEmpty)
+        'related_imp_uid': relatedImpUid,
+      if (relatedOrderId != null && relatedOrderId.isNotEmpty)
+        'related_order_id': relatedOrderId,
+      if (relatedPurchaseToken != null && relatedPurchaseToken.isNotEmpty)
+        'related_purchase_token': relatedPurchaseToken,
+    });
+  }
+
+  Future<PaginatedResult<Map<String, dynamic>>> pointHistory({
+    int page = 1,
+    int limit = 20,
+    String? userId,
+    String? userKeyword,
+    String? adminKeyword,
+    String? direction,
+    String? startDate,
+    String? endDate,
+  }) {
+    return _client.getData(
+      '/admin/points/history',
+      queryParameters: {
+        'page': page,
+        'limit': limit,
+        if (userId != null && userId.isNotEmpty) 'user_id': userId,
+        if (userKeyword != null && userKeyword.isNotEmpty)
+          'user_keyword': userKeyword,
+        if (adminKeyword != null && adminKeyword.isNotEmpty)
+          'admin_keyword': adminKeyword,
+        if (direction != null &&
+            direction.isNotEmpty &&
+            direction != 'all')
+          'direction': direction,
+        'start_date': ?startDate,
+        'end_date': ?endDate,
+      },
+      fromJson: (j) => PaginatedResult.fromJson(j, (e) => e),
+    );
+  }
+
+  Future<PaginatedResult<Map<String, dynamic>>> userPointHistory({
+    required String userId,
+    int page = 1,
+    int limit = 20,
+  }) {
+    return _client.getData(
+      '/admin/points/users/$userId/history',
+      queryParameters: {'page': page, 'limit': limit},
+      fromJson: (j) => PaginatedResult.fromJson(j, (e) => e),
+    );
+  }
 }
 
 final adminApiProvider = Provider<AdminApi>((ref) => AdminApi(ref.watch(apiClientProvider)));
