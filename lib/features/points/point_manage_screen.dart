@@ -216,7 +216,6 @@ class _PointAdjustDialogState extends ConsumerState<_PointAdjustDialog> {
   String _direction = 'grant';
   final _amount = TextEditingController();
   final _reason = TextEditingController();
-  final _impUid = TextEditingController();
   bool _submitting = false;
   String? _error;
 
@@ -245,7 +244,6 @@ class _PointAdjustDialogState extends ConsumerState<_PointAdjustDialog> {
   void dispose() {
     _amount.dispose();
     _reason.dispose();
-    _impUid.dispose();
     super.dispose();
   }
 
@@ -308,9 +306,6 @@ class _PointAdjustDialogState extends ConsumerState<_PointAdjustDialog> {
             amount: amount,
             reason: _reason.text.trim(),
             requestId: requestId,
-            relatedImpUid: _impUid.text.trim().isEmpty
-                ? null
-                : _impUid.text.trim(),
           );
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -383,21 +378,10 @@ class _PointAdjustDialogState extends ConsumerState<_PointAdjustDialog> {
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: '처리 사유 *',
-                hintText: '예: 인앱결제 후 미지급 포인트 보상',
+                hintText: '예: 이벤트 보상 / 고객 문의 보상',
               ),
               onChanged: (_) => setState(() => _error = null),
             ),
-            if (_direction == 'grant') ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _impUid,
-                enabled: !_submitting,
-                decoration: const InputDecoration(
-                  labelText: '관련 결제 imp_uid (선택)',
-                  hintText: '미지급 보상 시 IAP 중복 방지용',
-                ),
-              ),
-            ],
             const SizedBox(height: 12),
             Text(
               expected == null
