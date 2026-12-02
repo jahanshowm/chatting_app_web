@@ -1,10 +1,13 @@
 /// ADMIN NAV — CMS 내부 path 스택
 library;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'admin_url_sync.dart';
 
 class AdminShellPathNotifier extends Notifier<String> {
   final List<String> _stack = [];
+
+  void _log(String msg) => debugPrint('[RC/AdminNav] $msg');
 
   @override
   String build() {
@@ -13,30 +16,29 @@ class AdminShellPathNotifier extends Notifier<String> {
     final initial =
         (restored != null && restored.isNotEmpty) ? restored : '/dashboard';
     _stack.add(initial);
+    _log('build initial=$initial');
     return initial;
   }
 
   void _persist(String path) => persistAdminCmsPath(path);
 
-  void _popStack() {
-    if (_stack.length <= 1) return;
-    _stack.removeLast();
-    state = _stack.last;
-    _persist(state);
-  }
-
   /// 사이드바 등 탭 전환 — 스택 push + 브라우저 history push (/admin URL 고정)
   void setPath(String path, {bool syncBrowserUrl = false}) {
-    if (path.isEmpty || state == path) return;
+    if (path.isEmpty || state == path) {
+      _log('setPath noop emptyOrSame path=$path state=$state');
+      return;
+    }
 
     // 같은 목록 화면인데 쿼리 없는 경로로 다시 들어오면(사이드바 재클릭 등)
     // bare path를 push하지 않고, 기존 날짜·페이지 쿼리를 유지한다.
     final current = _uriOf(state);
     final next = _uriOf(path);
     if (current.path == next.path && next.query.isEmpty && current.query.isNotEmpty) {
+      _log('setPath keep-query reject bare=$path keep=$state');
       return;
     }
     if (current.path == next.path) {
+      _log('setPath → replace same-path $path');
       setPathReplace(path);
       return;
     }
@@ -44,6 +46,7 @@ class AdminShellPathNotifier extends Notifier<String> {
     _stack.add(path);
     state = path;
     _persist(path);
+    _log('setPath push path=$path stackLen=${_stack.length} stack=$_stack');
     if (syncBrowserUrl) {
       replaceAdminBrowserUrl(path);
     } else {
@@ -53,7 +56,10 @@ class AdminShellPathNotifier extends Notifier<String> {
 
   /// 목록 필터·페이지·상세↔목록 — 스택 top만 교체, history 추가 없음
   void setPathReplace(String path) {
-    if (path.isEmpty || state == path) return;
+    if (path.isEmpty || state == path) {
+      _log('setPathReplace noop emptyOrSame path=$path state=$state');
+      return;
+    }
     if (_stack.isEmpty) {
       _stack.add(path);
     } else {
@@ -61,6 +67,7 @@ class AdminShellPathNotifier extends Notifier<String> {
     }
     state = path;
     _persist(path);
+    _log('setPathReplace path=$path stack=$_stack');
   }
 
   /// 북마크/직접 URL 진입 — 스택 초기화, URL /admin 고정
@@ -76,6 +83,7 @@ class AdminShellPathNotifier extends Notifier<String> {
       ..add(path);
     state = path;
     _persist(path);
+    _log('setPathFromRedirect path=$path');
     resetAdminBrowserHistory('/admin');
   }
 
@@ -85,6 +93,7 @@ class AdminShellPathNotifier extends Notifier<String> {
       ..add(path);
     state = path;
     _persist(path);
+    _log('resetTo path=$path');
     resetAdminBrowserHistory('/admin');
   }
 
@@ -95,6 +104,7 @@ class AdminShellPathNotifier extends Notifier<String> {
   /// 중간 bare 상태로 notify 하지 않아 목록 State가 오늘/1페이지로 덮이지 않게 한다.
   void handleBrowserBack() {
     if (_stack.length <= 1) {
+      _log('handleBrowserBack root — re-push /admin');
       // 히스토리 끝 — 한 번 더 뒤로 나가기 전에 /admin 엔트리 다시 쌓음
       pushAdminBrowserHistory('/admin');
       return;
@@ -102,8 +112,13 @@ class AdminShellPathNotifier extends Notifier<String> {
     final leaving = _stack.removeLast();
     var next = _stack.isEmpty ? '/dashboard' : _stack.last;
     final from = _uriOf(leaving).queryParameters['from'];
+    _log(
+      'handleBrowserBack leaving=$leaving stackTop=$next from=$from',
+    );
     if (from != null && from.isNotEmpty) {
-      next = _preferQueryPath(next, from);
+      final preferred = _preferQueryPath(next, from);
+      _log('handleBrowserBack preferQuery current=$next from=$from → $preferred');
+      next = preferred;
     }
     if (_stack.isEmpty) {
       _stack.add(next);
@@ -112,6 +127,7 @@ class AdminShellPathNotifier extends Notifier<String> {
     }
     state = next;
     _persist(next);
+    _log('handleBrowserBack result=$next stack=$_stack');
     // go_router/브라우저 URL이 / 로 바뀐 경우 /admin 으로 고정
     resetAdminBrowserHistory('/admin');
   }
@@ -121,11 +137,15 @@ class AdminShellPathNotifier extends Notifier<String> {
   /// pop 중간 상태를 emit하지 않고 fallback 한 번만 반영한다.
   void navigateBackOr(String fallbackPath) {
     if (fallbackPath.isEmpty) {
+      _log('navigateBackOr empty fallback → handleBrowserBack');
       handleBrowserBack();
       return;
     }
 
     final hadStack = _stack.length > 1;
+    _log(
+      'navigateBackOr fallback=$fallbackPath hadStack=$hadStack before=$_stack state=$state',
+    );
     if (hadStack && adminBrowserHistoryAvailable) {
       suppressNextAdminPopState();
     }
@@ -140,6 +160,7 @@ class AdminShellPathNotifier extends Notifier<String> {
     }
     state = fallbackPath;
     _persist(fallbackPath);
+    _log('navigateBackOr result=$fallbackPath stack=$_stack');
 
     if (hadStack && adminBrowserHistoryAvailable) {
       goAdminBrowserBack();

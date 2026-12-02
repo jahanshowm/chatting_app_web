@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:randomchat_admin/core/navigation/admin_menu.dart';
 import 'package:randomchat_admin/core/navigation/admin_shell_path_provider.dart';
+import 'package:randomchat_admin/core/navigation/admin_url_sync.dart';
 import 'package:randomchat_admin/core/providers/auth_provider.dart';
 import 'package:randomchat_admin/core/theme/app_colors.dart';
 
@@ -179,6 +180,16 @@ class _SidebarBodyState extends State<_SidebarBody> {
         return true;
       }
     }
+    // /payments 는 /payments/iap-attempts 의 prefix — 서로 선택 상태로 묶지 않음
+    if (item.path == '/payments') {
+      return path == '/payments' ||
+          (path.startsWith('/payments/') &&
+              !path.startsWith('/payments/iap-attempts'));
+    }
+    if (item.path == '/payments/iap-attempts') {
+      return path == '/payments/iap-attempts' ||
+          path.startsWith('/payments/iap-attempts');
+    }
     if (item.path == '/points') {
       return path == '/points' ||
           (path.startsWith('/points/') && !path.startsWith('/points/history'));
@@ -202,6 +213,43 @@ class _SidebarBodyState extends State<_SidebarBody> {
       }
     }
     return path.startsWith('${item.path}/');
+  }
+
+  /// 사이드바 클릭 목적지. 목록 exact면 null(유지). 상세/형제면 remember 쿼리 우선.
+  String? _resolveSidebarTarget(AdminMenuItem item) {
+    final uri = Uri.parse(
+      widget.currentPath.startsWith('/')
+          ? widget.currentPath
+          : '/${widget.currentPath}',
+    );
+    final path = uri.path;
+    if (path == item.path) {
+      debugPrint(
+        '[RC/AdminNav] sidebar skip same-list item=${item.path} current=${widget.currentPath}',
+      );
+      return null;
+    }
+    const rememberBases = {
+      '/members/new',
+      '/members/withdrawn',
+      '/payments',
+      '/payments/iap-attempts',
+      '/inquiries/active',
+      '/inquiries/withdrawn',
+    };
+    if (rememberBases.contains(item.path)) {
+      final remembered = readAdminListPath(item.path);
+      if (remembered != null && remembered.isNotEmpty) {
+        debugPrint(
+          '[RC/AdminNav] sidebar → remembered item=${item.path} target=$remembered from=${widget.currentPath}',
+        );
+        return remembered;
+      }
+    }
+    debugPrint(
+      '[RC/AdminNav] sidebar → bare item=${item.path} from=${widget.currentPath}',
+    );
+    return item.path;
   }
 
   bool _sectionActive(AdminMenuSection section) => section.matchesPath(widget.currentPath);
@@ -278,9 +326,11 @@ class _SidebarBodyState extends State<_SidebarBody> {
                           label: item.label,
                           selected: _isSelected(item),
                           onTap: () {
-                            // 이미 선택된 메뉴 재클릭 시 bare path push로 날짜·페이지 초기화 방지
-                            if (_isSelected(item)) return;
-                            widget.onNavigate(item.path);
+                            // selected여도 형제/상세(예: IAP시도→결제내역, 회원상세→신규)는 이동해야 함.
+                            // exact 목록 재클릭만 skip (날짜·페이지 bare push 방지).
+                            final target = _resolveSidebarTarget(item);
+                            if (target == null) return;
+                            widget.onNavigate(target);
                           },
                         ),
                   ],

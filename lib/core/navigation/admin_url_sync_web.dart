@@ -42,10 +42,14 @@ void ensureAdminPopStateInstalled(void Function() onPop) {
   html.window.onPopState.listen((_) {
     if (_suppressNextPopState) {
       _suppressNextPopState = false;
+      // ignore: avoid_print
+      print('[RC/AdminNav] popstate suppressed (목록으로 history.back 동기화)');
       // history.back() 직후 URL 보정
       resetAdminBrowserHistory('/admin');
       return;
     }
+    // ignore: avoid_print
+    print('[RC/AdminNav] popstate → handleBrowserBack');
     _onPopState?.call();
   });
 }

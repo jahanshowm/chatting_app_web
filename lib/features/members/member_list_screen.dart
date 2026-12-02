@@ -62,9 +62,12 @@ class _MemberListScreenState extends ConsumerState<MemberListScreen> {
 
   String get _listPathWithQuery => _query.toPath(_basePath);
 
+  void _log(String msg) => debugPrint('[RC/MemberList] tab=$_tab $msg');
+
   @override
   void initState() {
     super.initState();
+    _log('initState routePath=${widget.routePath}');
     _applyQuery(AdminListQuery.fromPath(widget.routePath), syncPath: false);
     _load();
   }
@@ -74,16 +77,22 @@ class _MemberListScreenState extends ConsumerState<MemberListScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.tab != widget.tab) {
       _tab = widget.tab;
+      _log('didUpdateWidget tab→$_tab routePath=${widget.routePath}');
       _applyQuery(AdminListQuery.fromPath(widget.routePath), syncPath: false);
       _selected.clear();
       _load();
       return;
     }
     if (oldWidget.routePath != widget.routePath) {
+      _log(
+        'didUpdateWidget routePath ${oldWidget.routePath} → ${widget.routePath}',
+      );
       final incoming = AdminListQuery.fromPath(widget.routePath);
       if (!incoming.sameAs(_query)) {
         _applyQuery(incoming, syncPath: false);
         _load();
+      } else {
+        _log('didUpdateWidget sameAs skip apply current=${_listPathWithQuery}');
       }
     }
   }
@@ -101,11 +110,18 @@ class _MemberListScreenState extends ConsumerState<MemberListScreen> {
     ).queryParameters;
     final rememberedPath =
         _lastListPathByTab[_tab] ?? readAdminListPath(_basePath);
-    if (rememberedPath == null || rememberedPath.isEmpty) return fromPath;
+    _log(
+      'merge routePath=${widget.routePath} params=$params '
+      'mem=${_lastListPathByTab[_tab]} session=${readAdminListPath(_basePath)}',
+    );
+    if (rememberedPath == null || rememberedPath.isEmpty) {
+      _log('merge no-remember → fromPath start=${fromPath.start} page=${fromPath.page}');
+      return fromPath;
+    }
 
     final remembered = AdminListQuery.fromPath(rememberedPath);
     // URI에 명시된 값만 신뢰. 없으면 remember 유지 (bare `/members/new` 복귀 대비)
-    return AdminListQuery(
+    final merged = AdminListQuery(
       start: params.containsKey('start') ? fromPath.start : remembered.start,
       end: params.containsKey('end') ? fromPath.end : remembered.end,
       filter:
@@ -113,6 +129,14 @@ class _MemberListScreenState extends ConsumerState<MemberListScreen> {
       keyword: params.containsKey('q') ? fromPath.keyword : remembered.keyword,
       page: params.containsKey('page') ? fromPath.page : remembered.page,
     );
+    _log(
+      'merge result start=${DateRangeBar.formatApi(merged.start)} '
+      'end=${DateRangeBar.formatApi(merged.end)} page=${merged.page} '
+      'filter=${merged.filter} q=${merged.keyword} '
+      'usedRememberDates=${!params.containsKey('start')} '
+      'usedRememberPage=${!params.containsKey('page')}',
+    );
+    return merged;
   }
 
   void _applyQuery(AdminListQuery q, {required bool syncPath}) {
@@ -128,12 +152,17 @@ class _MemberListScreenState extends ConsumerState<MemberListScreen> {
     }
     // merge 결과(복원 포함)를 기억 — bare 진입이어도 복원된 날짜·page를 유지
     _rememberListPath();
+    _log(
+      'applyQuery syncPath=$syncPath restored=$restoredFromMemory '
+      '→ ${_listPathWithQuery}',
+    );
     if (syncPath) {
       syncAdminListPath(ref, _basePath, _query);
     } else if (restoredFromMemory) {
       // initState/didUpdateWidget 중 provider 변경 방지 — 다음 프레임에 path 복원
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        _log('postFrame syncAdminListPath ${_listPathWithQuery}');
         syncAdminListPath(ref, _basePath, _query);
       });
     }
@@ -143,6 +172,7 @@ class _MemberListScreenState extends ConsumerState<MemberListScreen> {
     final path = _listPathWithQuery;
     _lastListPathByTab[_tab] = path;
     persistAdminListPath(_basePath, path);
+    _log('remember path=$path');
   }
 
   void _persistAndLoad({bool resetPage = false}) {
@@ -153,6 +183,9 @@ class _MemberListScreenState extends ConsumerState<MemberListScreen> {
   }
 
   Future<void> _load() async {
+    final start = DateRangeBar.formatApi(_start);
+    final end = DateRangeBar.formatApi(_end);
+    _log('load start=$start end=$end page=$_page filter=$_filter q=${_keyword.text.trim()}');
     setState(() => _loading = true);
     try {
       final data = await ref.read(adminApiProvider).members(
@@ -160,16 +193,18 @@ class _MemberListScreenState extends ConsumerState<MemberListScreen> {
             page: _page,
             filter: _filter,
             keyword: _keyword.text.trim(),
-            startDate: DateRangeBar.formatApi(_start),
-            endDate: DateRangeBar.formatApi(_end),
+            startDate: start,
+            endDate: end,
           );
       if (!mounted) return;
+      _log('load ok total=${data.total} items=${data.items.length} page=${data.page}');
       setState(() {
         _data = data;
         _selected.clear();
         _loading = false;
       });
     } catch (e) {
+      _log('load error $e');
       if (!mounted) return;
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
@@ -283,10 +318,12 @@ class _MemberListScreenState extends ConsumerState<MemberListScreen> {
   void _openDetail(String id) {
     // Uri.queryParameters로 from을 넣어 ?& 중첩이 깨지지 않게 함
     _rememberListPath();
+    final listPath = _listPathWithQuery;
     final detailPath = Uri(
       path: '/members/$id',
-      queryParameters: {'from': _listPathWithQuery},
+      queryParameters: {'from': listPath},
     ).toString();
+    _log('openDetail id=$id from=$listPath detailPath=$detailPath');
     adminNavigate(ref, detailPath);
   }
 

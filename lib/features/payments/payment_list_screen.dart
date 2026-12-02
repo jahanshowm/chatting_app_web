@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:randomchat_admin/core/navigation/admin_menu.dart';
 import 'package:randomchat_admin/core/navigation/admin_screen_specs.dart';
+import 'package:randomchat_admin/core/navigation/admin_url_sync.dart';
 import 'package:randomchat_admin/core/theme/app_colors.dart';
 import 'package:randomchat_admin/data/admin_api.dart';
 import 'package:randomchat_admin/data/models/admin_models.dart';
@@ -36,6 +37,9 @@ class PaymentListScreen extends ConsumerStatefulWidget {
 }
 
 class _PaymentListScreenState extends ConsumerState<PaymentListScreen> {
+  /// 마지막 결제내역 path(기간·페이지) — IAP시도↔결제내역·새로고침 복원
+  static String? _lastListPath;
+
   late String _period;
   late DateTime _start;
   late DateTime _end;
@@ -47,6 +51,8 @@ class _PaymentListScreenState extends ConsumerState<PaymentListScreen> {
   bool _loading = true;
 
   static const _basePath = '/payments';
+
+  void _log(String msg) => debugPrint('[RC/PaymentList] $msg');
 
   AdminListQuery get _query => AdminListQuery(
         start: _start,
@@ -68,6 +74,7 @@ class _PaymentListScreenState extends ConsumerState<PaymentListScreen> {
   @override
   void initState() {
     super.initState();
+    _log('initState routePath=${widget.routePath} userId=${widget.userId}');
     _applyQuery(
       AdminListQuery.fromPath(widget.routePath, defaultPeriod: 'daily'),
       syncPath: false,
@@ -80,6 +87,10 @@ class _PaymentListScreenState extends ConsumerState<PaymentListScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.userId != widget.userId ||
         oldWidget.routePath != widget.routePath) {
+      _log(
+        'didUpdateWidget route ${oldWidget.routePath} → ${widget.routePath} '
+        'userId ${oldWidget.userId} → ${widget.userId}',
+      );
       final incoming =
           AdminListQuery.fromPath(widget.routePath, defaultPeriod: 'daily');
       if (!incoming.sameAs(_query) || oldWidget.userId != widget.userId) {
@@ -95,41 +106,108 @@ class _PaymentListScreenState extends ConsumerState<PaymentListScreen> {
     super.dispose();
   }
 
+  AdminListQuery _mergeWithRemembered(AdminListQuery fromPath) {
+    // user_id 필터 진입은 path 쿼리 그대로 (회원별 결제)
+    if (widget.userId != null && widget.userId!.isNotEmpty) return fromPath;
+
+    final params = Uri.parse(
+      widget.routePath.startsWith('/') ? widget.routePath : '/${widget.routePath}',
+    ).queryParameters;
+    final rememberedPath = _lastListPath ?? readAdminListPath(_basePath);
+    _log(
+      'merge routePath=${widget.routePath} params=$params '
+      'mem=$_lastListPath session=${readAdminListPath(_basePath)}',
+    );
+    if (rememberedPath == null || rememberedPath.isEmpty) return fromPath;
+
+    final remembered =
+        AdminListQuery.fromPath(rememberedPath, defaultPeriod: 'daily');
+    return AdminListQuery(
+      start: params.containsKey('start') ? fromPath.start : remembered.start,
+      end: params.containsKey('end') ? fromPath.end : remembered.end,
+      period: params.containsKey('period')
+          ? fromPath.period
+          : (remembered.period ?? fromPath.period),
+      filter:
+          params.containsKey('filter') ? fromPath.filter : remembered.filter,
+      keyword: params.containsKey('q') ? fromPath.keyword : remembered.keyword,
+      page: params.containsKey('page') ? fromPath.page : remembered.page,
+      extra: fromPath.extra,
+    );
+  }
+
   void _applyQuery(AdminListQuery q, {required bool syncPath}) {
-    _start = q.start;
-    _end = q.end;
-    _period = q.period ?? 'daily';
-    _filter = q.filter;
-    _page = q.page;
-    if (_keyword.text != q.keyword) _keyword.text = q.keyword;
-    if (syncPath) syncAdminListPath(ref, _basePath, _query);
+    final merged = _mergeWithRemembered(q);
+    final restoredFromMemory = !merged.sameAs(q);
+
+    _start = merged.start;
+    _end = merged.end;
+    _period = merged.period ?? 'daily';
+    _filter = merged.filter;
+    _page = merged.page;
+    if (_keyword.text != merged.keyword) _keyword.text = merged.keyword;
+    _rememberListPath();
+    _log(
+      'applyQuery syncPath=$syncPath restored=$restoredFromMemory '
+      '→ ${_listPathWithQuery}',
+    );
+    if (syncPath) {
+      syncAdminListPath(ref, _basePath, _query);
+    } else if (restoredFromMemory) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _log('postFrame syncAdminListPath ${_listPathWithQuery}');
+        syncAdminListPath(ref, _basePath, _query);
+      });
+    }
+  }
+
+  void _rememberListPath() {
+    // user 필터 path는 일반 목록 remember를 덮어쓰지 않음
+    if (widget.userId != null && widget.userId!.isNotEmpty) return;
+    final path = _listPathWithQuery;
+    _lastListPath = path;
+    persistAdminListPath(_basePath, path);
+    _log('remember path=$path');
   }
 
   void _persistAndLoad({bool resetPage = false}) {
     if (resetPage) _page = 1;
+    _rememberListPath();
     syncAdminListPath(ref, _basePath, _query);
     _load();
   }
 
   Future<void> _load() async {
+    final start = DateRangeBar.formatApi(_start);
+    final end = DateRangeBar.formatApi(_end);
+    _log(
+      'load start=$start end=$end period=$_period page=$_page '
+      'filter=$_filter q=${_keyword.text.trim()} userId=${widget.userId}',
+    );
     setState(() => _loading = true);
     try {
       final data = await ref.read(adminApiProvider).payments(
             page: _page,
             filter: _filter == 'all' ? null : _filter,
             keyword: _keyword.text.trim(),
-            startDate: DateRangeBar.formatApi(_start),
-            endDate: DateRangeBar.formatApi(_end),
+            startDate: start,
+            endDate: end,
             period: _period,
             userId: widget.userId,
           );
       if (!mounted) return;
+      _log(
+        'load ok total=${data.page.total} items=${data.page.items.length} '
+        'selected_sum=${data.selectedSum}',
+      );
       setState(() {
         _data = data;
         _selected.clear();
         _loading = false;
       });
     } catch (e) {
+      _log('load error $e');
       if (!mounted) return;
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
@@ -275,9 +353,35 @@ class _PaymentListScreenState extends ConsumerState<PaymentListScreen> {
           ? const Center(child: CircularProgressIndicator())
           : AdminListPanel(
               child: items.isEmpty
-                  ? const SizedBox(
+                  ? SizedBox(
                       height: 240,
-                      child: Center(child: AdminEmptyList()),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const AdminEmptyList(),
+                            const SizedBox(height: 8),
+                            Text(
+                              '조회 기간: ${DateRangeBar.formatApi(_start)} ~ ${DateRangeBar.formatApi(_end)}'
+                              '${_period.isNotEmpty ? ' ($_period)' : ''}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              '결제가 없다면 기간을 주간/월간으로 넓혀 보세요. '
+                              'IAP 시도 성공만 있고 여기 없으면 지급 실패일 수 있습니다.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     )
                   : Column(
                       children: [

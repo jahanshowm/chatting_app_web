@@ -45,6 +45,9 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
   @override
   void initState() {
     super.initState();
+    debugPrint(
+      '[RC/MemberDetail] init userId=${widget.userId} listPath=${widget.listPath} routePath=${widget.routePath}',
+    );
     _readActivityFromPath(widget.routePath);
     _load();
   }

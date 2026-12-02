@@ -15,7 +15,10 @@ class AdminDetailBackBar extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextButton.icon(
-        onPressed: () => adminNavigateBack(ref, backPath),
+        onPressed: () {
+          debugPrint('[RC/AdminNav] DetailBackBar tap backPath=$backPath');
+          adminNavigateBack(ref, backPath);
+        },
         icon: const Icon(Icons.arrow_back_ios_new, size: 16, color: AppColors.textSecondary),
         label: Text(label, style: const TextStyle(color: AppColors.textSecondary)),
         style: TextButton.styleFrom(alignment: Alignment.centerLeft),
