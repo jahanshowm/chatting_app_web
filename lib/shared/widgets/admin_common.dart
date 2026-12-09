@@ -1,3 +1,6 @@
+// data_table_2는 flutter/material Material만 찾는다.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as legacy_material;
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:randomchat_admin/core/theme/app_colors.dart';
@@ -19,9 +22,13 @@ class AdminListPanel extends StatelessWidget {
         side: const BorderSide(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: child,
+      // data_table_2는 flutter/material Material만 인식한다.
+      child: legacy_material.Material(
+        type: legacy_material.MaterialType.transparency,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: child,
+        ),
       ),
     );
   }
