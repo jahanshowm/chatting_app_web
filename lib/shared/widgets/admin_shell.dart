@@ -1,5 +1,6 @@
 /// ADMIN — 사이드바·헤더 breadcrumb 레이아웃
 library;
+import 'package:flutter/material.dart' as legacy_material;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -61,7 +62,12 @@ class AdminShell extends ConsumerWidget {
                     ],
                   ),
                 ),
-                Expanded(child: child),
+                Expanded(
+                  child: legacy_material.Material(
+                    type: legacy_material.MaterialType.transparency,
+                    child: child,
+                  ),
+                ),
               ],
             ),
           ),

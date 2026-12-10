@@ -27,16 +27,24 @@ ENV_BUILD="${ENV_BUILD_FILE:?ENV_BUILD_FILE 필요}"
 DEPLOY_DOMAIN="${DEPLOY_DOMAIN:?DEPLOY_DOMAIN 필요}"
 
 # QA·운영만 허용
-case "$REMOTE_WEB_DIR:$DEPLOY_DOMAIN" in
-  /home/users/adminchat/www:adminchat.kr) ;;
-  /home/users/admin-dev/www:admin-dev.adminchat.kr) ;;
+case "$REMOTE_WEB_DIR:$DEPLOY_DOMAIN:$DEPLOY_SSH" in
+  /home/users/adminchat/www:adminchat.kr:root@3.35.204.151) ;;
+  /home/users/admin-dev/www:admin-dev.adminchat.kr:root@chat-test.inp.kr) ;;
   *)
-    echo "ERROR: 허용되지 않은 Web 경로/도메인: $REMOTE_WEB_DIR / $DEPLOY_DOMAIN"
-    echo "  허용: 운영 /home/users/adminchat/www (adminchat.kr)"
-    echo "       QA   /home/users/admin-dev/www (admin-dev.adminchat.kr)"
+    echo "ERROR: 허용되지 않은 경로/도메인/서버 조합: $REMOTE_WEB_DIR / $DEPLOY_DOMAIN / $DEPLOY_SSH"
+    echo "  허용: 운영 /home/users/adminchat/www / adminchat.kr / root@3.35.204.151"
+    echo "       QA   /home/users/admin-dev/www / admin-dev.adminchat.kr / root@chat-test.inp.kr"
     exit 1
     ;;
 esac
+
+# 빌드 env의 API 주소는 배포 도메인과 같아야 한다 (잘못된 .env.build.* 차단)
+ENV_BUILD_API="$(grep '^API_BASE_URL=' "$ENV_BUILD" | head -1 | cut -d= -f2- | tr -d '\r')"
+if [[ "$ENV_BUILD_API" != "https://$DEPLOY_DOMAIN" ]]; then
+  echo "ERROR: $ENV_BUILD 의 API_BASE_URL($ENV_BUILD_API) 이 배포 도메인(https://$DEPLOY_DOMAIN)과 다릅니다."
+  echo "  배포를 중단합니다."
+  exit 1
+fi
 
 ENV_LOCAL_BAK=$(mktemp)
 if [[ -f "$ROOT/.env" ]]; then
@@ -54,12 +62,24 @@ trap restore_local_env EXIT
 
 echo "==> 빌드용 .env 적용 ($ENV_BUILD)"
 cp "$ENV_BUILD" "$ROOT/.env"
+touch "$ROOT/.env"
 
 if [[ "${SKIP_WEB_BUILD:-0}" != "1" ]]; then
-  echo "==> Flutter Web 빌드 (API: $(grep '^API_BASE_URL=' "$ENV_BUILD" | cut -d= -f2-))"
+  EXPECTED_API="$(grep '^API_BASE_URL=' "$ENV_BUILD" | head -1 | cut -d= -f2- | tr -d '\r')"
+  echo "==> Flutter Web 빌드 (API: $EXPECTED_API)"
   cd "$ROOT"
+  rm -rf "$ROOT/build/web"
   flutter pub get
   flutter build web --release
+
+  BUILT_ENV="$ROOT/build/web/assets/.env"
+  ACTUAL_API="$(grep '^API_BASE_URL=' "$BUILT_ENV" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '\r' || true)"
+  if [[ "$ACTUAL_API" != "$EXPECTED_API" ]]; then
+    echo "ERROR: 빌드 결과물 assets/.env 불일치 (기대: $EXPECTED_API, 실제: ${ACTUAL_API:-없음})"
+    echo "  배포를 중단합니다."
+    exit 1
+  fi
+  echo "==> 빌드 검증 통과 (assets/.env API_BASE_URL=$ACTUAL_API)"
 
   echo "==> 서버 업로드 ($REMOTE:$REMOTE_WEB_DIR)"
   ssh "$REMOTE" "mkdir -p $REMOTE_WEB_DIR"
